@@ -311,6 +311,7 @@ pd.DataFrame(
     columns=["Artista", "Distancia"]
 )
 ```
+
 ```{python}
 import matplotlib.cm as cm
 import matplotlib.colors as colors
@@ -322,7 +323,7 @@ subnodos = [artista] + vecinos[:20]
 
 subG = G.subgraph(subnodos)
 
-fig, ax = plt.subplots(figsize=(14,10))
+fig, ax = plt.subplots(figsize=(8,))
 
 pos = nx.spring_layout(subG, seed=42)
 
