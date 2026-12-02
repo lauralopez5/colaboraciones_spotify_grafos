@@ -417,6 +417,7 @@ pd.DataFrame(
 )
 ```
 
+
 ```{python}
 # vecinos directos
 vecinos = list(G.neighbors(artista))
