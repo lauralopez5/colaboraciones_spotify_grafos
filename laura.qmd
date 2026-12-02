@@ -1,0 +1,648 @@
+---
+title: "Optimización de Cadenas de Colaboración Musical en Spotify"
+author: "Laura López, Candela Hebles y Lucía Rodríguez"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    number-sections: true
+    code-fold: true
+    code-summary: "Mostrar código"
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+## Enunciado del problema  
+Somos una discográfica musical que quiere preparar un álbum formado por dúos inéditos. Contamos con un catálogo de canciones que indica qué artistas participaron en cada tema, y recoge datos sobre su popularidad, estilo y características sonoras.
+
+Queremos proponer parejas que nunca hayan grabado juntos y que se muevan en círculos cercanos. Además, buscamos que la pareja sea prometedora desde el punto de vista musical: que sus sonidos sean compatibles.
+
+Por motivos de agenda, cada artista solo puede participar en un dueto, por ello nos limitaremos a los 300 artistas más populares del catálogo (con al menos 5 canciones, para que sus características sonoras sean fiables).
+
+¿Qué parejas deberíamos proponer para que el conjunto del álbum sea lo más atractivo posible?
+
+## Datos utilizados
+Hemos elegido el dataset “Spotify Tracks Dataset | Audio Features” publicado en Kaggle [^1]. El dataset contiene información sobre canciones de Spotify, los artistas participantes, la popularidad, el género y diversas características de audio. Según la descripción del dataset, la información se recopiló mediante la API de Spotify.  
+ 
+[^1]: Reddy, S. C. (s. f.). Spotify Tracks Dataset | Audio Features. Kaggle. Disponible en: https://www.kaggle.com/datasets/saichaitanyareddyai/spotify-tracks-dataset-audio-features
+
+## Diferencias con un problema de transporte o distribución
+
+Nuestro caso no es un problema de transporte o distribución, ya que no modelamos el traslado ni el reparto de productos entre puntos de origen y destino, no hay nada que circule, solo se decide quién se empareja con quién, con la condición de que cada artista participe como máximo en un dúo. La red de colaboraciones tampoco es bipartita, ya que contiene ciclos impares, por lo que el emparejamiento lo plantearemos en un grafo general. Necesitamos dos modelos porque responden a preguntas distintas: los caminos mínimos, calculados con Dijkstra, miden la cercanía entre artistas, lo que permite determinar qué parejas inéditas son elegibles y puntuar su viabilidad. Después, el emparejamiento de máximo peso selecciona el conjunto de parejas compatibles que maximiza la puntuación total. Así, el primer modelo evalúa cada posible pareja y el segundo tiene en cuenta que las elecciones compiten por los mismos artistas.
+
+## Preparación de los datos
+
+El conjunto de datos empleado contiene aproximadamente 114.000 canciones obtenidas de Spotify. Para construir la red de colaboraciones fue necesario realizar un proceso previo de limpieza y transformación de los datos.
+
+### Eliminación de canciones duplicadas
+
+En este dataset una misma canción puede aparecer varias veces (por ejemplo, una vez por cada género en el que está listada). Si no se eliminan, el número de colaboraciones entre dos artistas queda inflado y las distancias de la red se distorsionan.
+
+La deduplicación se hace en dos pasos:
+
+1. Por `track_id`, que identifica de forma única cada canción.
+2. Por la pareja (`track_name`, `artists`), para eliminar la misma canción publicada con identificadores distintos (por ejemplo, en un single y en un álbum).
+
+No se deduplica solo por `track_name`, porque eso eliminaría canciones distintas que comparten título.
+
+### Selección de variables
+
+De todas las variables disponibles se utilizan:
+
+- `artists`, que identifica los artistas participantes en cada canción (para construir la red).
+- `popularity`, para seleccionar a los artistas.
+- Las características de audio (`danceability`, `energy`, `loudness`, `speechiness`, `acousticness`, `instrumentalness`, `liveness`, `valence` y `tempo`), para medir la compatibilidad sonora entre artistas.
+
+### Selección de artistas
+
+El conjunto de datos contiene miles de artistas diferentes. Con el objetivo de obtener una red manejable, se seleccionaron los 300 artistas con mayor popularidad media (media de la popularidad de sus canciones), exigiendo un mínimo de 5 canciones por artista para que su perfil sonoro y su popularidad sean fiables.
+
+A partir de este momento, todos los análisis y modelos desarrollados en el trabajo se realizan exclusivamente sobre este subconjunto de artistas.
+
+### Perfil sonoro de cada artista
+
+El perfil sonoro de un artista es la media de las características de audio de sus canciones. Como variables como `tempo` o `loudness` tienen escalas muy distintas del resto, se estandarizan (media 0 y desviación típica 1 entre los artistas seleccionados).
+
+### Tratamiento de colaboraciones
+
+Se observó que artistas que han colaborado en una canción aparecen separados mediante el carácter ";" dentro de la columna `artists`.
+
+Por ejemplo:
+
+- Geo
+
+- Ben Woodward
+
+- Ingrid Michaelson;ZAYN
+
+Por ello, cada registro fue dividido utilizando dicho separador para identificar correctamente a todos los artistas participantes en una canción.
+
+### Construcción de las parejas de colaboración
+
+Una vez identificados los artistas de cada canción, se generaron todas las parejas posibles de colaboradores.
+
+Si una canción contiene los artistas:
+
+A;B;C
+
+se generan las colaboraciones:
+
+- A-B
+
+- A-C
+
+- B-C
+
+Posteriormente se contó el número total de colaboraciones entre cada pareja de artistas.
+
+### Implementación
+
+```{python}
+import pandas as pd
+import numpy as np
+import networkx as nx
+from itertools import combinations
+from collections import Counter
+import matplotlib.pyplot as plt
+
+N_ARTISTAS = 300
+MIN_CANCIONES = 5
+
+AUDIO = ["danceability", "energy", "loudness", "speechiness",
+         "acousticness", "instrumentalness", "liveness", "valence", "tempo"]
+
+df = pd.read_csv("spotify-tracks-dataset-detailed.csv")
+df = df.dropna(subset=["artists", "track_name"])
+print("Filas totales:", len(df))
+
+# Eliminar canciones duplicadas:
+# 1) por track_id (si existe) y 2) por (track_name, artists)
+if "track_id" in df.columns:
+    df = df.drop_duplicates(subset="track_id")
+df = df.drop_duplicates(subset=["track_name", "artists"]).reset_index(drop=True)
+
+print("Canciones únicas:", len(df))
+```
+
+```{python}
+# Separar los artistas de cada canción (separador ";")
+df["lista"] = df["artists"].map(
+    lambda s: list(dict.fromkeys(a.strip() for a in str(s).split(";") if a.strip()))
+)
+
+# Una fila por (canción, artista)
+filas = (
+    df[["lista", "popularity"] + AUDIO]
+    .explode("lista")
+    .rename(columns={"lista": "artista"})
+)
+
+# Popularidad media y número de canciones de cada artista
+tabla_artistas = filas.groupby("artista").agg(
+    canciones=("popularity", "size"),
+    popularidad=("popularity", "mean")
+)
+
+# Nos quedamos con los artistas con suficientes canciones y elegimos los más populares
+tabla_artistas = tabla_artistas[tabla_artistas["canciones"] >= MIN_CANCIONES]
+
+top_artistas_df = tabla_artistas.sort_values(
+    by="popularidad", ascending=False
+).head(N_ARTISTAS)
+
+# Perfil sonoro: media de las características de audio, estandarizadas
+perfil_audio = (
+    filas[filas["artista"].isin(top_artistas_df.index)]
+    .groupby("artista")[AUDIO]
+    .mean()
+    .dropna()
+)
+perfil_audio = (perfil_audio - perfil_audio.mean()) / perfil_audio.std(ddof=0)
+
+top_artistas = set(perfil_audio.index)
+
+top_artistas_df = top_artistas_df.loc[top_artistas_df.index.isin(top_artistas)]
+top_artistas_df.index.name = "Artista"
+print("Artistas seleccionados:", len(top_artistas))
+
+top_artistas_df.head(30)
+```
+
+```{python}
+colaboraciones = Counter()
+
+for lista in df["lista"]:
+
+    presentes = sorted(a for a in lista if a in top_artistas)
+
+    if len(presentes) < 2:
+        continue
+
+    for a, b in combinations(presentes, 2):
+        colaboraciones[(a, b)] += 1
+
+print("Número de parejas:", len(colaboraciones))
+```
+
+## Modelización del problema
+
+El objetivo del proyecto es proponer nuevos duetos entre artistas a partir de las colaboraciones existentes en Spotify. Para ello, el problema se divide en dos fases complementarias.
+
+En una primera fase se analiza la red de colaboraciones para medir la cercanía entre artistas. En una segunda fase se seleccionan las parejas finales de artistas que formarían los nuevos duetos. Esta división permite distinguir entre el análisis de la red existente y la optimización de las recomendaciones finales.
+
+### Modelo 1: Medición de cercanía mediante caminos mínimos
+
+El primer modelo tiene como objetivo estimar qué tan próximos se encuentran dos artistas dentro de la red de colaboraciones musicales.
+
+#### Construcción del grafo
+
+Se define un grafo no dirigido $G=(V,E)$:
+
+- Cada nodo representa uno de los 300 artistas seleccionados durante la fase de preparación de los datos.
+
+- Existe una arista entre dos artistas si han participado conjuntamente en al menos una canción.
+
+- El peso de cada arista depende del número de colaboraciones existentes entre ambos artistas.
+
+Si dos artistas $i$ y $j$ han colaborado $n_{ij}$ veces, el coste asociado a la arista se define como:
+
+$c_{ij}=\frac{1}{n_{ij}}$
+
+De esta forma, cuanto mayor sea el número de colaboraciones compartidas, menor será la distancia entre ambos artistas.
+
+#### Problema a resolver
+
+Dados dos artistas cualesquiera, se busca el camino de coste mínimo que los conecta dentro de la red.
+
+La distancia entre dos artistas se obtiene sumando los costes de las aristas que forman el camino seleccionado:
+
+$$\displaystyle d(i, j) = \min \sum_{(u,v) \in P} c_{uv}$$
+
+donde $P$ representa cualquier camino válido entre los artistas $i$ y $j$.
+
+#### Interpretación
+
+Un valor pequeño de distancia indica que dos artistas pertenecen a entornos musicales muy conectados, ya sea porque han colaborado directamente o porque están unidos por cadenas cortas de colaboraciones frecuentes.
+
+El resultado de este modelo es una medida cuantitativa de proximidad entre artistas que posteriormente será utilizada para generar recomendaciones de nuevos duetos.
+
+#### Implementación en Python
+
+A partir de las colaboraciones obtenidas durante la fase de preparación de datos se construye un grafo no dirigido. Cada nodo representa un artista y cada arista una colaboración existente.
+
+```{python}
+G = nx.Graph()
+
+for (a, b), n_colab in colaboraciones.items():
+
+    G.add_edge(
+        a,
+        b,
+        weight=1/n_colab,
+        collaborations=n_colab
+    )
+
+print("Número de artistas:", G.number_of_nodes())
+print("Número de colaboraciones:", G.number_of_edges())
+```
+
+Una vez construido el grafo, el cálculo de distancias se realiza mediante el algoritmo de Dijkstra. Para ello se define una función general que permite obtener las distancias mínimas desde cualquier artista origen hacia el resto de artistas de la red.
+
+```{python}
+def calcular_distancias(origen): 
+  return nx.single_source_dijkstra_path_length( 
+    G, 
+    origen, 
+    weight="weight"
+  )
+```
+
+#### Resultados obtenidos
+
+Para ilustrar el funcionamiento del Modelo 1 se aplica el algoritmo de Dijkstra tomando como origen el artista con más colaboraciones. De esta forma se obtienen los artistas más cercanos dentro de la red de colaboraciones.
+
+```{python}
+artista = max(G.degree, key=lambda x: x[1])[0]
+
+distancias = calcular_distancias(artista)
+
+cercanos = sorted(
+    distancias.items(),
+    key=lambda x: x[1]
+)[1:11]
+
+print("El artista con más colaboraciones es:", artista)
+print("Su red de colaboraciones es:")
+pd.DataFrame(
+    cercanos,
+    columns=["Artista", "Distancia"]
+)
+```
+```{python}
+import matplotlib.cm as cm
+import matplotlib.colors as colors
+
+# vecinos directos
+vecinos = list(G.neighbors(artista))
+
+subnodos = [artista] + vecinos[:20]
+
+subG = G.subgraph(subnodos)
+
+fig, ax = plt.subplots(figsize=(14,10))
+
+pos = nx.spring_layout(subG, seed=42)
+
+# obtener número de colaboraciones
+collabs = [
+subG[u][v]["collaborations"]
+for u, v in subG.edges()
+]
+
+# normalización para colores
+norm = colors.Normalize(
+vmin=min(collabs),
+vmax=max(collabs)
+)
+
+edge_colors = [
+cm.Reds(norm(c))
+for c in collabs
+]
+
+
+nx.draw_networkx_labels(
+subG,
+pos,
+font_size=9
+)
+
+
+nx.draw_networkx_edges(
+subG,
+pos,
+edge_color=edge_colors,
+width=3
+)
+
+# barra de color
+sm = plt.cm.ScalarMappable(
+cmap=cm.Reds,
+norm=norm
+)
+
+sm.set_array([])
+
+ax = plt.gca()
+
+cbar = plt.colorbar(
+    sm,
+    ax=ax,
+    label="Número de colaboraciones"
+)
+
+# Texto explicativo de la escala
+plt.figtext(
+    0.80, 0.15,
+    "Rojo más oscuro → más colaboraciones\nRojo más claro → menos colaboraciones",
+    fontsize=10,
+    bbox=dict(
+        facecolor="white",
+        edgecolor="black",
+        alpha=0.8
+    )
+)
+
+plt.title(
+f"Red de colaboraciones de {artista}"
+)
+
+plt.axis("off")
+plt.show()
+```
+
+Los resultados muestran los artistas más cercanos al artista de partida dentro de la red de colaboraciones. Cuanto menor es la distancia, más caminos de colaboración frecuentes los conectan.
+
+Veámoslo con uno con menos colaboraciones. Cojamos a Bad Bunny.
+
+```{python}
+artista = "Bad Bunny"
+
+distancias = calcular_distancias(artista)
+
+cercanos = sorted(
+    distancias.items(),
+    key=lambda x: x[1]
+)[1:11]
+
+print("El artista con más colaboraciones es:", artista)
+print("Su red de colaboraciones es:")
+pd.DataFrame(
+    cercanos,
+    columns=["Artista", "Distancia"]
+)
+```
+
+```{python}
+import matplotlib.cm as cm
+import matplotlib.colors as colors
+
+# vecinos directos
+vecinos = list(G.neighbors(artista))
+
+subnodos = [artista] + vecinos[:20]
+
+subG = G.subgraph(subnodos)
+
+fig, ax = plt.subplots(figsize=(14,10))
+
+pos = nx.spring_layout(subG, seed=42)
+
+# obtener número de colaboraciones
+collabs = [
+subG[u][v]["collaborations"]
+for u, v in subG.edges()
+]
+
+# normalización para colores
+norm = colors.Normalize(
+vmin=min(collabs),
+vmax=max(collabs)
+)
+
+edge_colors = [
+cm.Reds(norm(c))
+for c in collabs
+]
+
+
+nx.draw_networkx_labels(
+subG,
+pos,
+font_size=9
+)
+
+
+nx.draw_networkx_edges(
+subG,
+pos,
+edge_color=edge_colors,
+width=3
+)
+
+# barra de color
+sm = plt.cm.ScalarMappable(
+cmap=cm.Reds,
+norm=norm
+)
+
+sm.set_array([])
+
+ax = plt.gca()
+
+cbar = plt.colorbar(
+    sm,
+    ax=ax,
+    label="Número de colaboraciones"
+)
+
+# Texto explicativo de la escala
+plt.figtext(
+    0.80, 0.15,
+    "Rojo más oscuro → más colaboraciones\nRojo más claro → menos colaboraciones",
+    fontsize=10,
+    bbox=dict(
+        facecolor="white",
+        edgecolor="black",
+        alpha=0.8
+    )
+)
+
+plt.title(
+f"Red de colaboraciones de {artista}"
+)
+
+plt.axis("off")
+plt.show()
+```
+
+### Modelo 2: Selección óptima de duetos mediante emparejamiento
+
+Una vez calculadas las distancias entre artistas, el segundo modelo se encarga de seleccionar las parejas que formarán los nuevos duetos.
+
+#### Construcción del grafo
+
+Se define un nuevo grafo no dirigido $G′=(V′,E′)$:
+
+- Los nodos representan los artistas candidatos.
+
+- Se crea una arista entre dos artistas únicamente si:
+
+  - no han colaborado anteriormente;
+
+  - su distancia calculada en el Modelo 1 es suficientemente pequeña.
+
+Cada arista representa, por tanto, un posible nuevo dueto.
+
+#### Peso de las aristas
+
+A cada posible pareja se le asigna una puntuación $w_{ij}$ que refleja el interés potencial de la colaboración. Se construye a partir de dos factores, ambos entre 0 y 1:
+
+- **Cercanía** (Modelo 1): $prox_{ij}=e^{-d_{ij}/d_0}$, donde $d_{ij}$ es la distancia de Dijkstra y $d_0$ es la mediana de las distancias entre parejas candidatas. Vale 1 si la distancia es 0 y decrece al aumentar la distancia.
+
+- **Compatibilidad sonora**: $sonido_{ij}=\frac{1+\cos(a_i,a_j)}{2}$, donde $a_i$ es el perfil sonoro estandarizado del artista $i$ (danceability, energy, valence, etc.) y $\cos$ es la similitud coseno.
+
+La puntuación final es la media de ambos:
+
+$$w_{ij}=0.5\cdot prox_{ij}+0.5\cdot sonido_{ij}$$
+
+Cuanto mayor sea el valor de $w_{ij}$, más recomendable se considera el dueto.
+
+#### Restricciones
+
+Cada artista puede participar como máximo en una única pareja:
+
+$$
+\sum_{j} x_{ij} \leq 1 \qquad \forall i
+$$ donde:
+
+$$
+x_{ij} = \begin{cases} 
+1 & \text{si se selecciona el dueto } (i, j) \\ 
+0 & \text{en otro caso} 
+\end{cases}
+$$
+
+#### Función objetivo
+
+El objetivo consiste en maximizar la suma de las puntuaciones de las parejas seleccionadas:
+
+$$
+\max \sum_{(i,j) \in E'} w_{ij} x_{ij}
+$$
+
+Este problema corresponde a un problema de emparejamiento máximo ponderado (*Maximum Weight Matching*).
+
+#### Interpretación
+
+Mientras que el Modelo 1 únicamente mide la cercanía entre artistas, el Modelo 2 decide qué parejas deben seleccionarse para maximizar la calidad global de las recomendaciones.
+
+El resultado final es un conjunto de duetos en el que ningún artista aparece más de una vez y cuya puntuación total es máxima.
+
+#### Implementación en Python
+
+##### Calculamos candidatos a dueto
+
+A continuación se construye el grafo de candidatos del Modelo 2. Para cada artista seleccionado se calculan las distancias obtenidas mediante el Modelo 1. Se consideran únicamente parejas de artistas que todavía no han colaborado y cuya distancia en la red es suficientemente reducida (nos quedamos con el 30 % de parejas más cercanas).
+
+```{python}
+# Parejas que no han colaborado y están conectadas en la red
+candidatos = []
+
+for artista in top_artistas:
+
+    if artista not in G:
+        continue
+
+    distancias = calcular_distancias(artista)
+
+    for otro, distancia in distancias.items():
+
+        if otro not in top_artistas:
+            continue
+
+        if artista >= otro:      # cada pareja una sola vez
+            continue
+
+        if G.has_edge(artista, otro):
+            continue
+
+        candidatos.append((artista, otro, distancia))
+
+d_cand = np.array([d for _, _, d in candidatos])
+
+d0 = np.median(d_cand)               # escala de distancia
+umbral = np.percentile(d_cand, 30)   # 30 % de parejas más cercanas
+
+print("Parejas candidatas con camino en la red:", len(candidatos))
+print("Umbral de distancia:", round(umbral, 3))
+```
+
+```{python}
+# Similitud sonora entre artistas (coseno reescalado a [0, 1])
+X = perfil_audio.values
+X = X / np.linalg.norm(X, axis=1, keepdims=True)
+sim_audio = pd.DataFrame(
+    (X @ X.T + 1) / 2,
+    index=perfil_audio.index,
+    columns=perfil_audio.index
+)
+
+G2 = nx.Graph()
+
+for a, b, distancia in candidatos:
+
+    if distancia > umbral:
+        continue
+
+    prox = np.exp(-distancia / d0)
+    sonido = sim_audio.loc[a, b]
+
+    G2.add_edge(
+        a,
+        b,
+        weight=0.5 * prox + 0.5 * sonido,
+        distancia=distancia,
+        prox=prox,
+        sonido=sonido
+    )
+
+print("Nodos:", G2.number_of_nodes())
+print("Posibles duetos:", G2.number_of_edges())
+```
+
+##### Obtenemos duetos óptimos
+
+```{python}
+matching = nx.max_weight_matching(
+    G2,
+    maxcardinality=False
+)
+
+print("Número de duetos recomendados:", len(matching))
+```
+
+```{python}
+duetos = pd.DataFrame(
+    [
+        {
+            "Artista 1": a,
+            "Artista 2": b,
+            "Puntuación": G2[a][b]["weight"],
+            "Distancia": G2[a][b]["distancia"],
+            "Compatibilidad sonora": G2[a][b]["sonido"]
+        }
+        for a, b in matching
+    ]
+).sort_values("Puntuación", ascending=False).reset_index(drop=True)
+
+duetos.index = duetos.index + 1
+duetos
+```
+
+### Relación entre ambos modelos
+
+Los dos modelos se ejecutan de forma secuencial:
+
+1.  El Modelo 1 calcula las distancias entre artistas dentro de la red de colaboraciones.
+
+2.  El Modelo 2 utiliza dichas distancias, junto con la compatibilidad sonora, para construir el conjunto de duetos candidatos y sus puntuaciones.
+
+3.  Finalmente, se selecciona el emparejamiento que maximiza la calidad global de las recomendaciones.
+
+Por tanto, el primer modelo realiza el análisis estructural de la red, mientras que el segundo lleva a cabo la optimización de las decisiones finales.

@@ -18,11 +18,11 @@ execute:
 ---
 
 ## Enunciado del problema  
-Somos una discográfica musical que quiere preparar un álbum formado por dúos inéditos. Contamos con un catálogo de canciones que indica que artistas participaron en cada tema, y recoge datos sobre su popularidad, estilo y características sonoras.
+Somos una discográfica musical que quiere preparar un álbum formado por dúos inéditos. Contamos con un catálogo de canciones que indica qué artistas participaron en cada tema, y recoge datos sobre su popularidad, estilo y características sonoras.
 
-Queremos proponer parejas que nunca hayan grabado juntos que se muevan en círculos cercanos. Además, buscamos que la pareja sea prometedora desde el punto de vista musical: que sus sonidos sean compatibles y que procedan de estilos distintos para aportar versaatilidad al álbum. 
+Queremos proponer parejas que nunca hayan grabado juntos y que se muevan en círculos cercanos. Además, buscamos que la pareja sea prometedora desde el punto de vista musical: que sus sonidos sean compatibles.
 
-Por motivos de agenda, cada artista solo puede participar en un dueto, por ello nos limitaremos a los (?? fijar un número) artistas más populares del catálogo.
+Por motivos de agenda, cada artista solo puede participar en un dueto, por ello nos limitaremos a los 300 artistas más populares del catálogo (con al menos 5 canciones, para que sus características sonoras sean fiables).
 
 ¿Qué parejas deberíamos proponer para que el conjunto del álbum sea lo más atractivo posible?
 
@@ -39,7 +39,7 @@ Nuestro caso no es un problema de transporte o distribución, ya que no modelamo
 
 El conjunto de datos empleado contiene aproximadamente 114.000 canciones obtenidas de Spotify. Para construir la red de colaboraciones fue necesario realizar un proceso previo de limpieza y transformación de los datos.
 
-### Eliminación canciones duplicadas
+### Eliminación de canciones duplicadas
 
 En este dataset una misma canción puede aparecer varias veces (por ejemplo, una vez por cada género en el que está listada). Si no se eliminan, el número de colaboraciones entre dos artistas queda inflado y las distancias de la red se distorsionan.
 
@@ -68,7 +68,7 @@ A partir de este momento, todos los análisis y modelos desarrollados en el trab
 
 El perfil sonoro de un artista es la media de las características de audio de sus canciones. Como variables como `tempo` o `loudness` tienen escalas muy distintas del resto, se estandarizan (media 0 y desviación típica 1 entre los artistas seleccionados).
 
-### Tratamientro de colaboraciones
+### Tratamiento de colaboraciones
 
 Se observó que los artistas colaboradores aparecen separados mediante el carácter ";" dentro de la columna `artists`.
 
