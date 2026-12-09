@@ -323,7 +323,7 @@ subnodos = [artista] + vecinos[:20]
 
 subG = G.subgraph(subnodos)
 
-fig, ax = plt.subplots(figsize=(8,))
+fig, ax = plt.subplots(figsize=(10, 7))
 
 pos = nx.spring_layout(subG, seed=42)
 
