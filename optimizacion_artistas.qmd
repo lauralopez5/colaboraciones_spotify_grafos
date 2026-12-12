@@ -29,7 +29,11 @@ Por motivos de agenda, cada artista solo puede participar en un dueto, por ello 
 
 ## Diferencias con un problema de transporte o distribución
 
-Nuestro caso no es un problema de transporte o distribución, ya que no modelamos el traslado ni el reparto de productos entre puntos de origen y destino, no hay nada que circule, solo decidimos quién se empareja con quién, con la condición de que cada artista participe como máximo en un dúo. La red de colaboraciones tampoco es bipartita, ya que contiene ciclos impares, por lo que el emparejamiento lo plantearemos en un grafo general. Necesitamos dos modelos porque responden a preguntas distintas: los caminos mínimos, calculados con Dijkstra, miden la cercanía entre artistas, lo que permite determinar qué parejas inéditas son elegibles y puntuar su viabilidad. Después, el emparejamiento de máximo peso selecciona el conjunto de parejas compatibles que maximiza la puntuación total. Así, el primer modelo evalúa cada posible pareja y el segundo tiene en cuenta que las elecciones compiten por los mismos artistas.
+Nuestro caso no es un problema de transporte o distribución, ya que no modelamos el traslado ni el reparto de productos entre puntos de origen y destino, no hay nada que circule, solo decidimos quién se empareja con quién, con la condición de que cada artista participe como máximo en un dúo. 
+
+La red de colaboraciones tampoco es bipartita, ya que contiene ciclos impares, por lo que el emparejamiento lo plantearemos en un grafo general. 
+
+Necesitamos dos modelos porque responden a preguntas distintas: los caminos mínimos, calculados con Dijkstra, miden la cercanía entre artistas, lo que permite determinar qué parejas inéditas son elegibles y puntuar su viabilidad. Después, el emparejamiento de máximo peso selecciona el conjunto de parejas compatibles que maximiza la puntuación total. Así, el primer modelo evalúa cada posible pareja y el segundo tiene en cuenta que las elecciones compiten por los mismos artistas.
 
 ## Procedencia y preparación de los datos
 
@@ -39,7 +43,7 @@ Hemos elegido el dataset “Spotify Tracks Dataset | Audio Features” publicado
 
 ### Preparación
 
-El conjunto de datos empleado contiene aproximadamente 114.000 canciones obtenidas de Spotify. Para construir la red de colaboraciones fue necesario realizar un proceso previo de limpieza y transformación de los datos.
+El conjunto de datos contiene aproximadamente 114.000 canciones obtenidas de Spotify. Para construir la red de colaboraciones hemos realizado un proceso previo de limpieza y transformación de los datos.
 
 ### Eliminación de canciones duplicadas
 
