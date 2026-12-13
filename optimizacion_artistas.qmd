@@ -47,7 +47,7 @@ El conjunto de datos contiene aproximadamente 114.000 canciones obtenidas de Spo
 
 ### Eliminación de canciones duplicadas
 
-En este dataset una misma canción puede aparecer varias veces (por ejemplo, una vez por cada género en el que está listada). Si no se eliminan, el número de colaboraciones entre dos artistas queda inflado y las distancias de la red se distorsionan.
+En el dataset una misma canción puede aparecer varias veces (por ejemplo, una vez por cada género en el que está listada). Si no las eliminamos, el número de colaboraciones entre dos artistas es mucho más grande que el real y las distancias de la red no serían ciertas.
 
 La deduplicación se hace en dos pasos:
 
@@ -66,9 +66,9 @@ De todas las variables disponibles se utilizan:
 
 ### Selección de artistas
 
-El conjunto de datos contiene miles de artistas diferentes. Con el objetivo de obtener una red manejable, se seleccionaron los 300 artistas con mayor popularidad media (media de la popularidad de sus canciones), exigiendo un mínimo de 5 canciones por artista para que su perfil sonoro y su popularidad sean fiables.
+El conjunto de datos contiene miles de artistas diferentes. Con el objetivo de obtener una red manejable, hemos seleccionado los 300 artistas con mayor popularidad media (media de la popularidad de sus canciones), exigiendo un mínimo de 5 canciones por artista para que su perfil sonoro y su popularidad sean fiables.
 
-A partir de este momento, todos los análisis y modelos desarrollados en el trabajo se realizan exclusivamente sobre este subconjunto de artistas.
+A partir de este momento, todos los análisis y modelos desarrollados en el trabajo los haremos exclusivamente sobre este subconjunto de artistas.
 
 ### Perfil sonoro de cada artista
 
@@ -76,7 +76,7 @@ El perfil sonoro de un artista es la media de las características de audio de s
 
 ### Tratamiento de colaboraciones
 
-Se observó que los artistas colaboradores aparecen separados mediante el carácter ";" dentro de la columna `artists`.
+Hemos visto que los artistas colaboradores aparecen separados mediante el carácter ";" dentro de la columna `artists`.
 
 Por ejemplo:
 
@@ -90,7 +90,7 @@ Por ello, cada registro fue dividido utilizando dicho separador para identificar
 
 ### Construcción de las parejas de colaboración
 
-Una vez identificados los artistas de cada canción, se generaron todas las parejas posibles de colaboradores.
+Una vez identificados los artistas de cada canción, hemos generado todas las parejas posibles de colaboradores.
 
 Si una canción contiene los artistas:
 
@@ -104,7 +104,7 @@ se generan las colaboraciones:
 
 - B-C
 
-Posteriormente se contó el número total de colaboraciones entre cada pareja de artistas.
+Posteriormente hemos contado el número total de colaboraciones entre cada pareja de artistas.
 
 ### Implementación
 
@@ -192,14 +192,14 @@ for lista in df["lista"]:
     for a, b in combinations(presentes, 2):
         colaboraciones[(a, b)] += 1
 
-print("Número de parejas:", len(colaboraciones))
+print("Parejas de artistas con colaboraciones ya previas:", len(colaboraciones))
 ```
 
 ## Modelización del problema
 
-El objetivo del proyecto es proponer nuevos duetos entre artistas a partir de las colaboraciones existentes en Spotify. Para ello, el problema se divide en dos fases complementarias.
+El objetivo de la práctica es proponer nuevos duetos entre artistas a partir de las colaboraciones existentes en Spotify. Para ello, el problema se divide en dos fases complementarias.
 
-En una primera fase se analiza la red de colaboraciones para medir la cercanía entre artistas. En una segunda fase se seleccionan las parejas finales de artistas que formarían los nuevos duetos. Esta división permite distinguir entre el análisis de la red existente y la optimización de las recomendaciones finales
+En la primera fase analizamos la red de colaboraciones para medir la cercanía entre artistas. En la segunda fase seleccionamos las parejas finales de artistas que formarían los nuevos duetos. Esta división permite distinguir entre el análisis de la red existente y la optimización de las recomendaciones finales
 
 ### Modelo 1: Medición de cercanía mediante caminos mínimos
 
@@ -291,7 +291,7 @@ for a in list(G.nodes)[:20]:
     assert set(ref) == set(propio)
     assert all(abs(ref[b] - propio[b]) < 1e-9 for b in ref)
 
-print("Dijkstra propio verificado contra networkx.")
+#print("Dijkstra propio verificado contra networkx.")
 ```
 
 #### Resultados obtenidos
@@ -413,7 +413,7 @@ cercanos = sorted(
     key=lambda x: x[1]
 )[1:11]
 
-print("El artista con más colaboraciones es:", artista)
+print("El artista es:", artista)
 print("Su red de colaboraciones es:")
 pd.DataFrame(
     cercanos,
