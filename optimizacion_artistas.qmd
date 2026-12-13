@@ -401,7 +401,7 @@ plt.show()
 
 Los resultados muestran los artistas más cercanos al artista de partida dentro de la red de colaboraciones. Cuanto menor es la distancia, más caminos de colaboración frecuentes los conectan.
 
-Veámoslo con uno con menos colaboraciones. Cojamos a Bad Bunny.
+Veámoslo con uno con menos colaboraciones, por ejemplo con Bad Bunny.
 
 ```{python}
 artista = "Bad Bunny"
@@ -514,7 +514,7 @@ Se define un nuevo grafo no dirigido $G′=(V′,E′)$:
 
 - Se crea una arista entre dos artistas únicamente si:
 
-  - no han colaborado anteriormente;
+  - no han colaborado anteriormente.
 
   - su distancia calculada en el Modelo 1 es suficientemente pequeña.
 
@@ -567,7 +567,7 @@ El resultado final es un conjunto de duetos en el que ningún artista aparece m�
 
 #### Implementación en Python
 
-##### Calculamos candidatos a duelo
+##### Calculamos candidatos a dueto
 
 A continuación se construye el grafo de candidatos del Modelo 2. Para cada artista seleccionado se calculan las distancias obtenidas mediante el Modelo 1. Se consideran únicamente parejas de artistas que todavía no han colaborado y cuya distancia en la red es suficientemente reducida (nos quedamos con el 30 % de parejas más cercanas).
 
