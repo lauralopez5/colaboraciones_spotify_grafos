@@ -22,7 +22,7 @@ Somos una discográfica musical que quiere preparar un álbum formado por dúos 
 
 Queremos proponer parejas que nunca hayan grabado juntos y que se muevan en círculos cercanos. Además, buscamos que la pareja sea prometedora desde el punto de vista musical, es decir, que sus sonidos sean compatibles.
 
-Por motivos de agenda, cada artista solo puede participar en un dueto, por ello nos limitaremos a los 300 artistas más populares del catálogo (con al menos 5 canciones, para que sus características sonoras sean fiables).
+Por motivos de agenda, cada artista solo puede participar en un dueto. Nos limitaremos a los 300 artistas más populares del catálogo (con al menos 5 canciones, para que sus características sonoras sean fiables).
 
 ¿Qué parejas deberíamos proponer para que el conjunto del álbum sea lo más atractivo posible?
 
@@ -308,7 +308,7 @@ cercanos = sorted(
     key=lambda x: x[1]
 )[1:11]
 
-print("El artista con más colaboraciones es:", artista)
+print("El artista con más colaboradores es:", artista)
 print("Su red de colaboraciones es:")
 pd.DataFrame(
     cercanos,
@@ -399,7 +399,7 @@ plt.axis("off")
 plt.show()
 ```
 
-Los resultados muestran los artistas más cercanos al artista de partida dentro de la red de colaboraciones. Cuanto menor es la distancia, más caminos de colaboración frecuentes los conectan.
+Los resultados muestran los artistas más cercanos al artista de partida dentro de la red de colaboraciones. Una distancia menor indica que están conectados por un camino de menor coste total, teniendo en cuenta que las colaboraciones más frecuentes tienen un coste menor.
 
 Veámoslo con uno con menos colaboraciones, por ejemplo con Bad Bunny.
 
@@ -567,7 +567,7 @@ El resultado final es un conjunto de duetos en el que ningún artista aparece m�
 
 #### Implementación en Python
 
-##### Calculamos candidatos a dueto
+##### Calculamos candidatos a duelo
 
 A continuación se construye el grafo de candidatos del Modelo 2. Para cada artista seleccionado se calculan las distancias obtenidas mediante el Modelo 1. Se consideran únicamente parejas de artistas que todavía no han colaborado y cuya distancia en la red es suficientemente reducida (nos quedamos con el 30 % de parejas más cercanas).
 
@@ -677,3 +677,46 @@ Los dos modelos se ejecutan de forma secuencial:
 3.  Finalmente, se selecciona el emparejamiento que maximiza la calidad global de las recomendaciones.
 
 Por tanto, el primer modelo realiza el análisis estructural de la red, mientras que el segundo lleva a cabo la optimización de las decisiones finales.
+
+
+## Conclusiones
+
+Hemos planteado la creación de un álbum de dúos inéditos como un problema de optimización en redes en dos fases. Primero, los caminos mínimos miden la cercanía entre artistas en la red de colaboraciones. Después, un emparejamiento de máximo peso en un grafo general elige las parejas, combinando esa cercanía con la compatibilidad sonora.
+
+A partir de 300 artistas, la red de colaboraciones queda formada por 153 nodos y 297 aristas. El grafo de candidatos tiene 123 artistas y 1.706 posibles dúos, de los que el modelo selecciona 60, con puntuaciones entre 0,57 y 0,90.
+
+La principal aportación del emparejamiento es que no valora cada pareja por separado, sino que tiene en cuenta que las parejas compiten por los mismos artistas. Los resultados deben entenderse como una propuesta inicial para la discográfica, no como una predicción del éxito de cada dúo.
+
+## Limitaciones
+
+- Debido al gran volumen de datos, hemos decidido hacer un corte y quedarnos con los 300 "más populares". Por lo que perdemos conexiones y artistas sin colaboraciones por el camino.
+
+- El dataset no está actualizado, por lo que artistas que hayan colaborado en 2026 podrían aparecer como opción a mejor dúo.
+
+- Todas las canciones que no estén en el dataset no se tienen en cuenta por lo que, igual que en el caso anterior, puede que haya colaboraciones que ya se hayan hecho.
+
+- Sensibilidad a los parámetros: como hemos fijado nosotras el umbral de filtrado de artistas y el reparto equitativo de los pesos en la función de afinidad, un cambio de estos parámetros podría modificar el conjunto de artistas candidatos y a su vez el de los dúos seleccionados.
+
+- En la vida real, habría que tener en cuenta disponibilidad de los artistas, acuerdos discográficos y costes de producción entre otros.
+
+
+## Trabajo a futuro
+
+- Filtrar artistas no disponibles (los que ya han fallecidos).
+
+- Calcular las distancias sobre la red completa y luego ya emparejar los 300 artistas.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
