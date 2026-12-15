@@ -33,7 +33,7 @@ Nuestro caso no es un problema de transporte o distribución, ya que no modelamo
 
 La red de colaboraciones tampoco es bipartita, ya que contiene ciclos impares, por lo que el emparejamiento lo plantearemos en un grafo general. 
 
-Necesitamos dos modelos porque responden a preguntas distintas: los caminos mínimos, calculados con Dijkstra, miden la cercanía entre artistas, lo que permite determinar qué parejas inéditas son elegibles y puntuar su viabilidad. Después, el emparejamiento de máximo peso selecciona el conjunto de parejas compatibles que maximiza la puntuación total. Así, el primer modelo evalúa cada posible pareja y el segundo tiene en cuenta que las elecciones compiten por los mismos artistas.
+Necesitamos dos modelos porque responden a preguntas distintas. Los caminos mínimos, calculados con Dijkstra, miden la cercanía entre artistas, lo que permite determinar qué parejas inéditas son elegibles y puntuar su cercanía. Después, el emparejamiento de máximo peso selecciona, entre las parejas candidatas, el conjunto que maximiza la puntuación total. Así, el primer modelo evalúa cada posible pareja por separado y el segundo escoge el mejor conjunto de parejas sabiendo que cada artista solo puede usarse una vez.
 
 ## Procedencia y preparación de los datos
 
@@ -66,7 +66,7 @@ De todas las variables disponibles se utilizan:
 
 ### Selección de artistas
 
-El conjunto de datos contiene miles de artistas diferentes. Con el objetivo de obtener una red manejable, hemos seleccionado los 300 artistas con mayor popularidad media (media de la popularidad de sus canciones), exigiendo un mínimo de 5 canciones por artista para que su perfil sonoro y su popularidad sean fiables.
+El conjunto de datos contiene 29.796 artistas diferentes. Con el objetivo de obtener una red manejable, hemos seleccionado los 300 artistas con mayor popularidad media (media de la popularidad de sus canciones), exigiendo un mínimo de 5 canciones por artista para que su perfil sonoro y su popularidad sean fiables.
 
 A partir de este momento, todos los análisis y modelos desarrollados en el trabajo los haremos exclusivamente sobre este subconjunto de artistas.
 
@@ -197,9 +197,7 @@ print("Parejas de artistas con colaboraciones ya previas:", len(colaboraciones))
 
 ## Modelización del problema
 
-El objetivo de la práctica es proponer nuevos duetos entre artistas a partir de las colaboraciones existentes en Spotify. Para ello, el problema se divide en dos fases complementarias.
-
-En la primera fase analizamos la red de colaboraciones para medir la cercanía entre artistas. En la segunda fase seleccionamos las parejas finales de artistas que formarían los nuevos duetos. Esta división permite distinguir entre el análisis de la red existente y la optimización de las recomendaciones finales
+Para resolver el problema planteamos dos modelos que se ejecutan de forma secuencial: primero medimos la cercanía entre artistas en la red de colaboraciones y después seleccionamos los duetos finales.
 
 ### Modelo 1: Medición de cercanía mediante caminos mínimos
 
@@ -256,6 +254,8 @@ for (a, b), n_colab in colaboraciones.items():
 print("Número de artistas:", G.number_of_nodes())
 print("Número de colaboraciones:", G.number_of_edges())
 ```
+
+Aunque partíamos de 300 artistas, el grafo solo contiene 153 nodos. Esto se debe a que los nodos se crean a partir de las colaboraciones: un artista solo aparece en la red si ha colaborado al menos una vez con otro de los 300 seleccionados. Los 147 artistas restantes no tienen ninguna colaboración con el resto del grupo, por lo que quedan como nodos aislados y no se incluyen en el grafo.
 
 Una vez construido el grafo, el cálculo de distancias se realiza mediante el algoritmo de Dijkstra. Para ello se define una función general que permite obtener las distancias mínimas desde cualquier artista origen hacia el resto de artistas de la red.
 
@@ -399,9 +399,9 @@ plt.axis("off")
 plt.show()
 ```
 
-Los resultados muestran los artistas más cercanos al artista de partida dentro de la red de colaboraciones. Una distancia menor indica que están conectados por un camino de menor coste total, teniendo en cuenta que las colaboraciones más frecuentes tienen un coste menor.
+Los resultados muestran los artistas más cercanos a Tulsi Kumar dentro de la red de colaboraciones. Una distancia menor indica que están conectados por un camino de menor coste total, teniendo en cuenta que las colaboraciones más frecuentes tienen un coste menor.
 
-Veámoslo con uno con menos colaboraciones, por ejemplo con Bad Bunny.
+Veámoslo con uno con menos colaboraciones. Por ejemplo, con Bad Bunny.
 
 ```{python}
 artista = "Bad Bunny"
@@ -691,9 +691,9 @@ La principal aportación del emparejamiento es que no valora cada pareja por sep
 
 - Debido al gran volumen de datos, hemos decidido hacer un corte y quedarnos con los 300 "más populares". Por lo que perdemos conexiones y artistas sin colaboraciones por el camino.
 
-- El dataset no está actualizado, por lo que artistas que hayan colaborado en 2026 podrían aparecer como opción a mejor dúo.
+- El dataset no está actualizado, por lo que artistas que hayan colaborado recientemente podrían aparecer como opción a mejor dúo.
 
-- Todas las canciones que no estén en el dataset no se tienen en cuenta por lo que, igual que en el caso anterior, puede que haya colaboraciones que ya se hayan hecho.
+- Todas las canciones que no estén en el dataset no se tienen en cuenta, por lo que, igual que en el caso anterior, puede que haya colaboraciones que ya se hayan hecho.
 
 - Sensibilidad a los parámetros: como hemos fijado nosotras el umbral de filtrado de artistas y el reparto equitativo de los pesos en la función de afinidad, un cambio de estos parámetros podría modificar el conjunto de artistas candidatos y a su vez el de los dúos seleccionados.
 
@@ -702,7 +702,7 @@ La principal aportación del emparejamiento es que no valora cada pareja por sep
 
 ## Trabajo a futuro
 
-- Filtrar artistas no disponibles (los que ya han fallecidos).
+- Filtrar artistas no disponibles (los que ya han fallecido).
 
 - Calcular las distancias sobre la red completa y luego ya emparejar los 300 artistas.
 
